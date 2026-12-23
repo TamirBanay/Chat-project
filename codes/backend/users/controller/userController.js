@@ -120,18 +120,21 @@ exports.loginUser = async (req, res) => {
   const { email, password } = req.body;
 
   try {
-    console.log("Attempting to find user with email:", email);
     const user = await User.findOne({ email });
     if (!user) {
       console.log("User not found");
       return res.status(400).json({ msg: "Invalid credentials" });
     }
 
-    console.log("User found:", user);
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       console.log("Password does not match");
       return res.status(400).json({ msg: "Invalid credentials" });
+    }
+
+    if (!secret) {
+      console.error("JWT_SECRET is not set, cannot sign a login token");
+      return res.status(500).send("Server error");
     }
 
     const payload = {
@@ -140,25 +143,21 @@ exports.loginUser = async (req, res) => {
       },
     };
 
-    console.log("Signing token with secret:", secret);
-    jwt.sign(payload, secret, { expiresIn: "1h" }, (err, token) => {
-      if (err) {
-        console.error("Error signing token:", err);
-        throw err;
-      }
-      console.log("Token generated:", token);
-      res.json({
-        token,
-        user: {
-          id: user.userid,
-          email: user.email,
-          username: user.username,
-          phonNumber: user.phonNumber,
-          userStatus: user.userStatus,
-          gender: user.gender,
-          profileImage: user.profileImage,
-        },
-      });
+    // Signing synchronously keeps errors inside this try/catch. Before, the
+    // callback version re-threw the error, which nothing caught, so one login
+    // with a missing JWT_SECRET took the whole server down.
+    const token = jwt.sign(payload, secret, { expiresIn: "1h" });
+    res.json({
+      token,
+      user: {
+        id: user.userid,
+        email: user.email,
+        username: user.username,
+        phonNumber: user.phonNumber,
+        userStatus: user.userStatus,
+        gender: user.gender,
+        profileImage: user.profileImage,
+      },
     });
   } catch (err) {
     console.error("Server error:", err.message);
