@@ -3,6 +3,7 @@ const express = require("express");
 const http = require("http");
 const cors = require("cors");
 const socketIo = require("socket.io");
+const mongoose = require("mongoose");
 const connectDB = require("./config/db");
 const userRoutes = require("./users/route/userRoutes");
 const chatRoutes = require("./chats/route/chatRoutes");
@@ -42,6 +43,11 @@ app.use(
 
 // Connect to database
 connectDB();
+
+// Health check for Render (Settings > Health Check Path: /health)
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", db: mongoose.connection.readyState === 1 });
+});
 
 // Routes
 app.use("/api/users", userRoutes);
